@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 
@@ -30,17 +30,27 @@ const Dashboard = () => {
 
   const handleLogout = async () => {
     try {
-      // Call backend to trigger Clear-Site-Data header
       await api.post('/auth/logout');
     } catch (err) {
       console.error('Logout failed', err);
     } finally {
-      // Always clear local state and redirect
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      localStorage.removeItem('activeBusiness'); // BUGFIX: clear active context
       navigate('/login', { replace: true });
     }
   };
+
+  const navConfig = useMemo(() => [
+    { label: 'Dashboard', path: '/dashboard', icon: '📊', end: true },
+    { label: 'Purchase Orders', path: '/dashboard/purchase-orders', icon: '🛒' },
+    { label: 'Purchase Bills', path: '/dashboard/purchase-bills', icon: '🧾' },
+    { label: 'Sales Invoices', path: '/dashboard/sales-invoices', icon: '💰' },
+    { label: 'Bank Receipts', path: '/dashboard/bank-receipts', icon: '📥' },
+    { label: 'Bank Payments', path: '/dashboard/bank-payments', icon: '📤' },
+    { label: 'Expense Tracking', path: '/dashboard/expenses', icon: '📉' },
+    { label: 'Ledger', path: '/dashboard/ledger', icon: '📒' },
+  ], []);
 
   if (loading) return (
     <div className="flex justify-center items-center h-screen bg-gray-50">
@@ -68,45 +78,22 @@ const Dashboard = () => {
         <nav className="flex-1 px-4 py-8 space-y-3 overflow-y-auto">
           <p className="px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Main Menu</p>
 
-          <NavLink
-            to="/dashboard"
-            end
-            className={({ isActive }) =>
-              `flex items-center px-5 py-3.5 rounded-xl transition-all duration-200 group ${isActive
-                ? 'bg-blue-50 text-blue-700 font-bold shadow-sm ring-1 ring-blue-100'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              }`
-            }
-          >
-            <span className="text-lg mr-3">📊</span>
-            Dashboard
-          </NavLink>
-
-          <NavLink
-            to="/dashboard/invoices"
-            className={({ isActive }) =>
-              `flex items-center px-5 py-3.5 rounded-xl transition-all duration-200 group ${isActive
-                ? 'bg-blue-50 text-blue-700 font-bold shadow-sm ring-1 ring-blue-100'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              }`
-            }
-          >
-            <span className="text-lg mr-3">🧾</span>
-            Invoicing
-          </NavLink>
-
-          <NavLink
-            to="/dashboard/ledger"
-            className={({ isActive }) =>
-              `flex items-center px-5 py-3.5 rounded-xl transition-all duration-200 group ${isActive
-                ? 'bg-blue-50 text-blue-700 font-bold shadow-sm ring-1 ring-blue-100'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              }`
-            }
-          >
-            <span className="text-lg mr-3">📒</span>
-            Ledger
-          </NavLink>
+          {navConfig.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.end}
+              className={({ isActive }) =>
+                `flex items-center px-5 py-3.5 rounded-xl transition-all duration-200 group ${isActive
+                  ? 'bg-blue-50 text-blue-700 font-bold shadow-sm ring-1 ring-blue-100'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                }`
+              }
+            >
+              <span className="text-lg mr-3">{item.icon}</span>
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
 
         <div className="p-4 border-t border-gray-100 bg-gray-50">

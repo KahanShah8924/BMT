@@ -119,7 +119,7 @@ export default function InvoiceCreate() {
     try {
       const res = await api.get(`/ledgers/opening-balance/${encodeURIComponent(name)}`);
       setOpeningBalance(Number(res.data?.amount) || 0);
-      setLedgerType(res.data?.type || 'CREDIT');
+      setLedgerType(res.data?.entryType || 'CREDIT');
     } catch (e) {
       setError(e.response?.data?.message || e.message || 'Failed to fetch opening balance');
     } finally {

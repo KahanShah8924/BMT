@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
 import InputGroup from '../components/InputGroup';
 import api from '../api/axios';
 
 const Login = () => {
     const navigate = useNavigate();
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const activeBusiness = typeof window !== 'undefined' ? localStorage.getItem('activeBusiness') : null;
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    // If user is already authenticated, skip login form.
+    if (token && activeBusiness) return <Navigate to="/dashboard" replace />;
+    if (token && !activeBusiness) return <Navigate to="/landing" replace />;
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -21,7 +27,7 @@ const Login = () => {
             if (token) {
                 localStorage.setItem('token', token);
             }
-            navigate('/dashboard', { replace: true });
+            navigate('/landing', { replace: true });
         } catch (err) {
             console.error(err);
             setError(err.response?.data?.message || 'Invalid email or password');

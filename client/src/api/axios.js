@@ -9,9 +9,14 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('token');
+    const activeBusiness = localStorage.getItem('activeBusiness');
+    config.headers = config.headers || {};
+    
     if (token) {
-      config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (activeBusiness) {
+      config.headers['x-business-id'] = activeBusiness;
     }
   }
   return config;

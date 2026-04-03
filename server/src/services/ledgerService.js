@@ -1,51 +1,105 @@
 const Ledger = require('../models/Ledger');
 
-function normalizeType(value) {
-  const v = String(value || '').toUpperCase();
+const FLOW_TYPES = new Set(['DEBIT', 'CREDIT']);
+const REFERENCE_TYPES = new Set(['INVOICE', 'MANUAL', 'EXPENSE']);
+
+function normalizeEnum(value) {
+  return String(value ?? '').trim().toUpperCase();
+}
+
+function assertValid(condition, message, statusCode = 400) {
+  if (condition) return;
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  throw err;
+}
+
+function toFlowType(value) {
+  const v = normalizeEnum(value);
+  assertValid(FLOW_TYPES.has(v), 'type must be DEBIT or CREDIT');
   return v;
 }
 
-function normalizeReferenceType(value) {
-  const v = String(value || '').toUpperCase();
+function toReferenceType(value) {
+  const v = normalizeEnum(value);
+  assertValid(REFERENCE_TYPES.has(v), 'referenceType must be INVOICE, MANUAL, or EXPENSE');
   return v;
+}
+
+function parseStrictDate(value, fieldName) {
+  if (value === undefined || value === null || value === '') return null;
+
+  const d = value instanceof Date ? new Date(value) : new Date(value);
+  if (!d || Number.isNaN(d.getTime())) {
+    const err = new Error(`${fieldName} must be a valid date`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return d;
+}
+
+function parseStrictNonNegativeNumber(value, fieldName) {
+  const n = Number(value);
+  assertValid(Number.isFinite(n) && n >= 0, `${fieldName} must be a non-negative number`);
+  return n;
+}
+
+function parsePartyName(value) {
+  const p = String(value ?? '').trim();
+  return p || '';
+}
+
+function balanceFromCreditsDebits({ credits, debits }) {
+  const c = Number(credits) || 0;
+  const d = Number(debits) || 0;
+  if (c === d) return { entryType: 'CREDIT', type: 'CREDIT', amount: 0 };
+  if (c > d) return { entryType: 'CREDIT', type: 'CREDIT', amount: c - d };
+  return { entryType: 'DEBIT', type: 'DEBIT', amount: d - c };
+}
+
+function balanceToSignedAmount(balance) {
+  const entryType = balance?.entryType;
+  const amount = Number(balance?.amount) || 0;
+  return entryType === 'DEBIT' ? -amount : amount;
+}
+
+async function aggregateCreditsDebits({ match }) {
+  const agg = await Ledger.aggregate([
+    { $match: match },
+    {
+      $group: {
+        _id: null,
+        credits: { $sum: { $cond: [{ $eq: ['$type', 'CREDIT'] }, '$amount', 0] } },
+        debits: { $sum: { $cond: [{ $eq: ['$type', 'DEBIT'] }, '$amount', 0] } },
+      },
+    },
+  ]);
+  return agg?.[0] || { credits: 0, debits: 0 };
 }
 
 async function createManualLedgerEntry({ businessId, payload }) {
-  const date = payload?.date ? new Date(payload.date) : null;
-  const amount = Number(payload?.amount);
-  const type = normalizeType(payload?.type);
-  const referenceType = normalizeReferenceType(payload?.referenceType);
+  const date = parseStrictDate(payload?.date, 'date');
+  assertValid(!!date, 'date is required');
 
-  if (!date || Number.isNaN(date.getTime())) {
-    const err = new Error('date is required');
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!Number.isFinite(amount) || amount < 0) {
-    const err = new Error('amount must be a non-negative number');
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!['DEBIT', 'CREDIT'].includes(type)) {
-    const err = new Error('type must be DEBIT or CREDIT');
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!['MANUAL', 'EXPENSE'].includes(referenceType)) {
-    const err = new Error('referenceType must be MANUAL or EXPENSE');
-    err.statusCode = 400;
-    throw err;
-  }
-  if (referenceType === 'EXPENSE' && type !== 'DEBIT') {
-    const err = new Error('Expense entries must be DEBIT');
-    err.statusCode = 400;
-    throw err;
+  const amount = parseStrictNonNegativeNumber(payload?.amount, 'amount');
+  const entryType = toFlowType(payload?.type);
+  const referenceType = toReferenceType(payload?.referenceType);
+
+  // This endpoint is for manual entries only (not system-generated invoice entries).
+  assertValid(
+    referenceType === 'MANUAL' || referenceType === 'EXPENSE',
+    'referenceType must be MANUAL or EXPENSE for manual ledger entries'
+  );
+
+  // Cash-based validation: EXPENSE represents money going out => always DEBIT.
+  if (referenceType === 'EXPENSE') {
+    assertValid(entryType === 'DEBIT', 'Expense entries must be DEBIT');
   }
 
   const entry = await Ledger.create({
     businessId,
     date,
-    type,
+    type: entryType,
     amount,
     partyName: payload?.partyName ? String(payload.partyName).trim() : undefined,
     referenceType,
@@ -53,157 +107,101 @@ async function createManualLedgerEntry({ businessId, payload }) {
     description: payload?.description ? String(payload.description).trim() : undefined,
   });
 
-  return entry;
+  // Normalize response field naming for clients.
+  const obj = entry.toObject();
+  obj.entryType = obj.type;
+  delete obj.type;
+  return obj;
 }
 
 async function computeOpeningBalance({ businessId, startDate }) {
-  if (!startDate) return 0;
+  const d = parseStrictDate(startDate, 'startDate');
+  if (!d) return { entryType: 'CREDIT', amount: 0 };
 
-  const agg = await Ledger.aggregate([
-    {
-      $match: {
-        businessId,
-        date: { $lt: startDate },
-      },
+  const { credits, debits } = await aggregateCreditsDebits({
+    match: {
+      businessId,
+      date: { $lt: d },
     },
-    {
-      $group: {
-        _id: null,
-        credits: {
-          $sum: {
-            $cond: [{ $eq: ['$type', 'CREDIT'] }, '$amount', 0],
-          },
-        },
-        debits: {
-          $sum: {
-            $cond: [{ $eq: ['$type', 'DEBIT'] }, '$amount', 0],
-          },
-        },
-      },
-    },
-  ]);
+  });
 
-  const credits = agg?.[0]?.credits || 0;
-  const debits = agg?.[0]?.debits || 0;
-  return credits - debits;
+  return balanceFromCreditsDebits({ credits, debits });
 }
 
 async function getPartyBalance({ businessId, partyName }) {
-  const p = (partyName || '').trim();
-  if (!p) return 0;
+  const p = parsePartyName(partyName);
+  if (!p) return { entryType: 'CREDIT', amount: 0 };
 
-  const agg = await Ledger.aggregate([
-    {
-      $match: {
-        businessId,
-        partyName: p,
-      },
+  const { credits, debits } = await aggregateCreditsDebits({
+    match: {
+      businessId,
+      partyName: p,
     },
-    {
-      $group: {
-        _id: null,
-        credits: {
-          $sum: {
-            $cond: [{ $eq: ['$type', 'CREDIT'] }, '$amount', 0],
-          },
-        },
-        debits: {
-          $sum: {
-            $cond: [{ $eq: ['$type', 'DEBIT'] }, '$amount', 0],
-          },
-        },
-      },
-    },
-  ]);
+  });
 
-  const credits = agg?.[0]?.credits || 0;
-  const debits = agg?.[0]?.debits || 0;
-  const balance = credits - debits;
-
-  return balance > 0 ? balance : 0;
+  return balanceFromCreditsDebits({ credits, debits });
 }
 
 async function getOpeningBalance({ businessId, partyName }) {
-  const p = (partyName || '').trim();
-  if (!p) return { type: 'CREDIT', amount: 0 };
-
-  const agg = await Ledger.aggregate([
-    {
-      $match: {
-        businessId,
-        partyName: p,
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        credits: {
-          $sum: {
-            $cond: [{ $eq: ['$type', 'CREDIT'] }, '$amount', 0],
-          },
-        },
-        debits: {
-          $sum: {
-            $cond: [{ $eq: ['$type', 'DEBIT'] }, '$amount', 0],
-          },
-        },
-      },
-    },
-  ]);
-
-  const credits = agg?.[0]?.credits || 0;
-  const debits = agg?.[0]?.debits || 0;
-  const net = credits - debits;
-
-  if (net >= 0) {
-    return { type: 'CREDIT', amount: net };
-  }
-  return { type: 'DEBIT', amount: Math.abs(net) };
+  // For this cash-based ledger, "opening balance" for a party is the net of all flows recorded so far.
+  return getPartyBalance({ businessId, partyName });
 }
 
 async function listLedgerEntries({ businessId, query }) {
-  const startDate = query?.startDate ? new Date(query.startDate) : null;
-  const endDate = query?.endDate ? new Date(query.endDate) : null;
-  const party = (query?.party || '').trim();
-  const type = query?.type ? normalizeType(query.type) : '';
+  const startDate = parseStrictDate(query?.startDate, 'startDate');
+  const endDate = parseStrictDate(query?.endDate, 'endDate');
+  const party = parsePartyName(query?.party);
+  const flowType = query?.type ? normalizeEnum(query?.type) : '';
+
+  if (query?.type && !FLOW_TYPES.has(flowType)) {
+    const err = new Error('type filter must be DEBIT or CREDIT');
+    err.statusCode = 400;
+    throw err;
+  }
 
   const filter = { businessId };
 
-  if (startDate && !Number.isNaN(startDate.getTime())) {
+  if (startDate) {
     filter.date = filter.date || {};
     filter.date.$gte = startDate;
   }
-  if (endDate && !Number.isNaN(endDate.getTime())) {
+  if (endDate) {
     filter.date = filter.date || {};
     filter.date.$lte = endDate;
   }
-  if (party) {
-    filter.partyName = { $regex: party, $options: 'i' };
-  }
-  if (type && ['DEBIT', 'CREDIT'].includes(type)) {
-    filter.type = type;
-  }
+  if (party) filter.partyName = { $regex: party, $options: 'i' };
+  if (flowType) filter.type = flowType;
 
+  // Opening balance is "net flows before the period start".
   const openingBalance = await computeOpeningBalance({
     businessId,
-    startDate: filter?.date?.$gte,
+    startDate,
   });
+  const openingBalanceSigned = balanceToSignedAmount(openingBalance);
 
   const entries = await Ledger.find(filter).sort({ date: 1, createdAt: 1 });
 
-  let running = openingBalance;
+  let runningSigned = openingBalanceSigned;
   const withBalance = entries.map((e) => {
-    const amt = Number(e.amount) || 0;
-    if (e.type === 'CREDIT') running += amt;
-    if (e.type === 'DEBIT') running -= amt;
+    const obj = e.toObject();
+    const entryType = obj.type;
+    const amt = Number(obj.amount) || 0;
 
-    return {
-      ...e.toObject(),
-      balanceAfterTransaction: running,
-    };
+    // Cash-based running net: CREDIT adds, DEBIT subtracts.
+    runningSigned += entryType === 'CREDIT' ? amt : -amt;
+
+    // Normalize response field naming for clarity.
+    obj.entryType = entryType;
+    delete obj.type;
+    obj.balanceAfterTransaction = runningSigned;
+    return obj;
   });
 
-  return { openingBalance, entries: withBalance };
+  return {
+    openingBalance,
+    openingBalanceSigned,
+    entries: withBalance,
+  };
 }
 
 module.exports = {
@@ -211,5 +209,6 @@ module.exports = {
   listLedgerEntries,
   getPartyBalance,
   getOpeningBalance,
+  computeOpeningBalance,
 };
 

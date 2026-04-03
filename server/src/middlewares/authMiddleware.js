@@ -24,7 +24,13 @@ const verifyToken = async (req, res, next) => {
       }
     }
 
-    if (!req.user?.businessId) {
+    // Some routes do not require a business context (like listing businesses or initial user setup)
+    const isExemptRoute = req.originalUrl && (
+      req.originalUrl.includes('/api/business') || 
+      req.originalUrl.includes('/api/users')
+    );
+
+    if (!req.user?.businessId && !isExemptRoute) {
       return res.status(401).json({ message: 'Business context missing for this token' });
     }
     // Add security headers to prevent caching of protected routes

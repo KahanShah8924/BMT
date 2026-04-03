@@ -34,9 +34,9 @@ function normalizeOtherTaxes(rawOtherTaxes, lineSubtotal) {
 }
 
 // items: array of { name, quantity, rate, gstPercent?, otherTaxes? }
-// openingBalance: customer's available credit from ledger
+// openingBalance: customer's net ledger balance as { entryType: 'CREDIT'|'DEBIT', amount }
 // paidAmount: immediate payment
-// useAvailableBalance: whether to consume available credit
+// useAvailableBalance: whether to consume opening balance (both CREDIT and DEBIT affect totals)
 function calculateInvoiceAmounts({ items, invoiceLevelGstPercent, openingBalance, paidAmount, useAvailableBalance }) {
   if (!Array.isArray(items) || items.length === 0) {
     const err = new Error('At least one line item is required');
@@ -111,9 +111,6 @@ function calculateInvoiceAmounts({ items, invoiceLevelGstPercent, openingBalance
 
   const grandTotal = round2(subtotal + gstTotal + otherTaxTotal);
 
-  const openingBalanceNumber = round2(openingBalance);
-  const openingBalanceSafe = openingBalanceNumber > 0 ? openingBalanceNumber : 0;
-
   const paid = round2(paidAmount);
   if (paid < 0) {
     const err = new Error('paidAmount cannot be negative');
@@ -128,27 +125,42 @@ function calculateInvoiceAmounts({ items, invoiceLevelGstPercent, openingBalance
 
   const wantsToUseBalance = !!useAvailableBalance;
 
+  // Convert opening balance into a signed number:
+  // CREDIT => +amount, DEBIT => -amount.
+  // When useAvailableBalance=false, we ignore opening balance entirely.
+  const openingSigned =
+    openingBalance && typeof openingBalance === 'object'
+      ? (openingBalance.entryType === 'DEBIT' ? -Number(openingBalance.amount) : Number(openingBalance.amount))
+      : Number(openingBalance) || 0;
+
+  const consideredSigned = wantsToUseBalance ? openingSigned : 0;
+
+  // Only CREDIT can be consumed as a reduction against invoice payable.
+  const openingCredit = Math.max(0, consideredSigned);
+  // DEBIT increases the invoice payable (party is in the opposite position).
+  const openingDebit = Math.max(0, -consideredSigned);
+
   let appliedBalance = 0;
-  if (wantsToUseBalance && openingBalanceSafe > 0) {
+  if (openingCredit > 0) {
     const maxBalanceUsable = round2(grandTotal - paid);
     if (maxBalanceUsable < 0) {
       const err = new Error('Totals mismatch, payment exceeds invoice value');
       err.statusCode = 400;
       throw err;
     }
-    appliedBalance = round2(
-      Math.min(openingBalanceSafe, maxBalanceUsable)
-    );
+    appliedBalance = round2(Math.min(openingCredit, maxBalanceUsable));
   }
 
-  const finalPayableAmount = round2(grandTotal - paid - appliedBalance);
+  // Base payable after payment and consuming available CREDIT.
+  // Then adjust for opening DEBIT, treated as additional amount due.
+  const finalPayableAmount = round2(grandTotal - paid - appliedBalance + openingDebit);
   if (finalPayableAmount < 0) {
     const err = new Error('Final payable amount cannot be negative');
     err.statusCode = 400;
     throw err;
   }
 
-  const remainingBalance = round2(openingBalanceSafe - appliedBalance);
+  const remainingBalance = round2(openingCredit - appliedBalance);
 
   return {
     items: normalizedItems,
@@ -156,7 +168,8 @@ function calculateInvoiceAmounts({ items, invoiceLevelGstPercent, openingBalance
     gstTotal,
     otherTaxTotal,
     grandTotal,
-    openingBalance: openingBalanceSafe,
+    // Keep invoice schema constraints: openingBalance is stored as non-negative credit.
+    openingBalance: round2(openingCredit),
     paidAmount: paid,
     useAvailableBalance: wantsToUseBalance,
     appliedBalance,

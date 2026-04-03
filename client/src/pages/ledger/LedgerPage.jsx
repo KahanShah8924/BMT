@@ -34,7 +34,7 @@ export default function LedgerPage() {
     setLoading(true);
     try {
       const res = await api.get('/ledgers', { params: filters });
-      setOpeningBalance(Number(res.data?.openingBalance) || 0);
+      setOpeningBalance(Number(res.data?.openingBalanceSigned) || 0);
       setEntries(Array.isArray(res.data?.entries) ? res.data.entries : []);
     } catch (e) {
       setError(e.response?.data?.message || e.message || 'Failed to load ledger');
@@ -228,10 +228,10 @@ export default function LedgerPage() {
                             </div>
                           </td>
                           <td className="py-4 px-6 text-right font-medium text-red-600">
-                            {e.type === 'DEBIT' && formatMoney(e.amount)}
+                            {e.entryType === 'DEBIT' && formatMoney(e.amount)}
                           </td>
                           <td className="py-4 px-6 text-right font-medium text-green-600">
-                            {e.type === 'CREDIT' && formatMoney(e.amount)}
+                            {e.entryType === 'CREDIT' && formatMoney(e.amount)}
                           </td>
                           <td className="py-4 px-6 text-right font-bold text-gray-900">
                             {formatMoney(e.balanceAfterTransaction)}
