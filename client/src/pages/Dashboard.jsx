@@ -1,6 +1,18 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  ReceiptText,
+  BadgeDollarSign,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  TrendingDown,
+  BookOpen,
+  LogOut,
+} from 'lucide-react';
+import Button from '../components/ui/Button';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -42,14 +54,14 @@ const Dashboard = () => {
   };
 
   const navConfig = useMemo(() => [
-    { label: 'Dashboard', path: '/dashboard', icon: '📊', end: true },
-    { label: 'Purchase Orders', path: '/dashboard/purchase-orders', icon: '🛒' },
-    { label: 'Purchase Bills', path: '/dashboard/purchase-bills', icon: '🧾' },
-    { label: 'Sales Invoices', path: '/dashboard/sales-invoices', icon: '💰' },
-    { label: 'Bank Receipts', path: '/dashboard/bank-receipts', icon: '📥' },
-    { label: 'Bank Payments', path: '/dashboard/bank-payments', icon: '📤' },
-    { label: 'Expense Tracking', path: '/dashboard/expenses', icon: '📉' },
-    { label: 'Ledger', path: '/dashboard/ledger', icon: '📒' },
+    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, end: true },
+    { label: 'Purchase Orders', path: '/dashboard/purchase-orders', icon: ShoppingCart },
+    { label: 'Purchase Bills', path: '/dashboard/purchase-bills', icon: ReceiptText },
+    { label: 'Sales Invoices', path: '/dashboard/sales-invoices', icon: BadgeDollarSign },
+    { label: 'Bank Receipts', path: '/dashboard/bank-receipts', icon: ArrowDownToLine },
+    { label: 'Bank Payments', path: '/dashboard/bank-payments', icon: ArrowUpFromLine },
+    { label: 'Expense Tracking', path: '/dashboard/expenses', icon: TrendingDown },
+    { label: 'Ledger', path: '/dashboard/ledger', icon: BookOpen },
   ], []);
 
   if (loading) return (
@@ -90,20 +102,21 @@ const Dashboard = () => {
                 }`
               }
             >
-              <span className="text-lg mr-3">{item.icon}</span>
+              <item.icon className="h-4 w-4 mr-3 text-current opacity-80" aria-hidden="true" />
               {item.label}
             </NavLink>
           ))}
         </nav>
 
         <div className="p-4 border-t border-gray-100 bg-gray-50">
-          <button
+          <Button
             onClick={handleLogout}
-            className="flex items-center w-full px-5 py-3 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-xl transition-colors duration-200 font-medium"
+            variant="ghost"
+            className="w-full justify-start px-5 py-3 text-red-600 hover:bg-red-50 hover:text-red-700"
           >
-            <span className="mr-3">🚪</span>
+            <LogOut className="h-4 w-4 mr-3" aria-hidden="true" />
             Sign Out
-          </button>
+          </Button>
         </div>
       </aside>
 
