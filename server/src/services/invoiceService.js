@@ -334,6 +334,7 @@ async function softDeleteInvoice({ businessId, invoiceId }) {
 }
 
 module.exports = {
+  buildInvoiceLedgerDescription,
   createInvoice,
   listInvoices,
   getInvoiceById,

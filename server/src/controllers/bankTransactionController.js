@@ -1,13 +1,24 @@
 const BankTransaction = require('../models/BankTransaction');
-const SalesInvoice = require('../models/SalesInvoice');
-const Invoice = require('../models/Invoice'); // Using existing Invoice just in case
-const PurchaseBill = require('../models/PurchaseBill');
 const Expense = require('../models/Expense');
+const { recordPurchaseBillPayment } = require('../services/purchaseBillService');
+const { applyBankReceiptAgainstSalesDoc } = require('../services/bankReceiptInvoiceService');
 
 exports.createReceipt = async (req, res) => {
   try {
     const businessId = req.user.businessId;
     const userId = req.user.userId;
+    const { referenceType, referenceId } = req.body;
+
+    if (referenceId && referenceType !== 'Direct') {
+      const result = await applyBankReceiptAgainstSalesDoc({
+        businessId,
+        userId,
+        referenceId,
+        amount: req.body.amount,
+        bankBody: req.body,
+      });
+      return res.status(201).json(result.bankTransaction);
+    }
 
     const txn = await BankTransaction.create({
       ...req.body,
@@ -16,23 +27,9 @@ exports.createReceipt = async (req, res) => {
       type: "Receipt"
     });
 
-    if (req.body.referenceType === "SalesInvoice" && req.body.referenceId) {
-      // Allow updating either our new SalesInvoice schema or old Invoice schema
-      let updated = await SalesInvoice.findOneAndUpdate(
-        { _id: req.body.referenceId, businessId },
-        { status: "Paid" }
-      );
-      if (!updated) {
-        await Invoice.findOneAndUpdate(
-          { _id: req.body.referenceId, businessId },
-          { status: "PAID" }
-        );
-      }
-    }
-
     res.status(201).json(txn);
   } catch (error) {
-    res.status(500).json({ message: error.message || 'Failed to process receipt' });
+    res.status(error.statusCode || 500).json({ message: error.message || 'Failed to process receipt' });
   }
 };
 
@@ -41,19 +38,33 @@ exports.createPayment = async (req, res) => {
     const businessId = req.user.businessId;
     const userId = req.user.userId;
 
+    if (req.body.referenceType === 'PurchaseBill') {
+      const billId = req.body.billId || req.body.referenceId;
+      const result = await recordPurchaseBillPayment({
+        businessId,
+        userId,
+        billId,
+        amount: req.body.amount,
+        bankBody: {
+          ...req.body,
+          referenceType: undefined,
+          referenceId: undefined,
+          billId: undefined,
+          amount: undefined,
+          type: undefined,
+          businessId: undefined,
+          userId: undefined,
+        },
+      });
+      return res.status(201).json(result.bankTransaction);
+    }
+
     const txn = await BankTransaction.create({
       ...req.body,
       businessId,
       userId,
       type: "Payment"
     });
-
-    if (req.body.referenceType === "PurchaseBill" && req.body.referenceId) {
-      await PurchaseBill.findOneAndUpdate(
-        { _id: req.body.referenceId, businessId },
-        { status: "Paid" }
-      );
-    }
 
     if (req.body.referenceType === "Expense" && req.body.referenceId) {
       await Expense.findOneAndUpdate(
@@ -64,7 +75,7 @@ exports.createPayment = async (req, res) => {
 
     res.status(201).json(txn);
   } catch (error) {
-    res.status(500).json({ message: error.message || 'Failed to process payment' });
+    res.status(error.statusCode || 500).json({ message: error.message || 'Failed to process payment' });
   }
 };
 

@@ -10,6 +10,8 @@ const salesInvoiceSchema = new mongoose.Schema({
   customerName: String,
   items: Array,
   totalAmount: Number,
+  paidAmount: { type: Number, default: 0 },
+  remainingAmount: Number,
   status: {
     type: String,
     enum: ["Unpaid", "Paid"],

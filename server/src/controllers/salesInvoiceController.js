@@ -18,7 +18,10 @@ exports.createInvoice = async (req, res) => {
       businessId,
       userId,
       items,
-      totalAmount
+      totalAmount,
+      paidAmount: 0,
+      remainingAmount: totalAmount,
+      status: 'Unpaid',
     });
     res.status(201).json(invoice);
   } catch (error) {

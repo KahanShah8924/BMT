@@ -21,8 +21,22 @@ export default function BankReceiptCreate() {
                     api.get('/sales-invoices').catch(()=>({data:[]}))
                 ]);
                 let combined = [...(oldInv.data||[]), ...(newInv.data||[])];
-                // filter unpaid
-                combined = combined.filter(i => i.status !== 'PAID' && i.status !== 'Paid');
+                combined = combined.filter((i) => {
+                  if (i.status === 'PAID' || i.status === 'Paid') return false;
+                  const dueNew = Number(i.finalPayableAmount);
+                  if (i.grandTotal != null && Number.isFinite(dueNew)) {
+                    return dueNew > 0.005;
+                  }
+                  const rem = Number(i.remainingAmount);
+                  if (Number.isFinite(rem)) return rem > 0.005;
+                  const total = Number(i.totalAmount);
+                  const paid = Number(i.paidAmount);
+                  if (Number.isFinite(total)) {
+                    const left = Number.isFinite(paid) ? total - paid : total;
+                    return left > 0.005;
+                  }
+                  return true;
+                });
                 setRefs(combined);
             } catch(e) {}
         }
@@ -90,11 +104,19 @@ export default function BankReceiptCreate() {
                   className="w-full rounded-xl border-0 bg-white/10 px-4 py-3 text-white backdrop-blur-md [&>option]:text-gray-900 focus:ring-2 focus:ring-white/50"
                 >
                   <option value="">-- Choose Invoice --</option>
-                  {refs.map(r => (
+                  {refs.map((r) => {
+                    const due =
+                      r.finalPayableAmount != null && Number.isFinite(Number(r.finalPayableAmount))
+                        ? Number(r.finalPayableAmount)
+                        : r.remainingAmount != null && Number.isFinite(Number(r.remainingAmount))
+                          ? Number(r.remainingAmount)
+                          : Number(r.totalAmount || 0) - Number(r.paidAmount || 0);
+                    return (
                     <option key={r._id} value={r._id}>
-                        {r.customerDetails?.name || r.customerName || 'Unknown'} - ₹{r.grandTotal || r.totalAmount}
+                        {r.customerDetails?.name || r.customerName || 'Unknown'} — due ₹{due.toFixed(2)} (total ₹{r.grandTotal || r.totalAmount})
                     </option>
-                  ))}
+                    );
+                  })}
                 </select>
               </div>
             )}

@@ -35,7 +35,7 @@ const ledgerSchema = new mongoose.Schema(
 
     referenceType: {
       type: String,
-      enum: ['INVOICE', 'MANUAL', 'EXPENSE'],
+      enum: ['INVOICE', 'MANUAL', 'EXPENSE', 'PURCHASE_BILL', 'BANK_PAYMENT'],
       required: true,
       index: true,
     },
@@ -62,6 +62,7 @@ const ledgerSchema = new mongoose.Schema(
 );
 
 ledgerSchema.index({ businessId: 1, date: 1, createdAt: 1 });
+ledgerSchema.index({ businessId: 1, partyName: 1 });
 
 const Ledger = mongoose.model('Ledger', ledgerSchema);
 

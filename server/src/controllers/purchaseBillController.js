@@ -1,36 +1,16 @@
 const PurchaseBill = require('../models/PurchaseBill');
-const PurchaseOrder = require('../models/PurchaseOrder');
-
-const calculateTotal = (items) => {
-  if (!items) return 0;
-  return items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-};
+const { createPurchaseBill } = require('../services/purchaseBillService');
 
 exports.createPurchaseBill = async (req, res) => {
   try {
     const businessId = req.user.businessId;
     const userId = req.user.userId;
 
-    const items = req.body.items || [];
-    const totalAmount = calculateTotal(items);
-
-    const bill = await PurchaseBill.create({
-      ...req.body,
-      businessId,
-      userId,
-      items,
-      totalAmount
-    });
-
-    if (bill.linkedPO) {
-      await PurchaseOrder.findByIdAndUpdate(bill.linkedPO, {
-        status: "Completed"
-      });
-    }
+    const bill = await createPurchaseBill({ businessId, userId, body: req.body });
 
     res.status(201).json(bill);
   } catch (error) {
-    res.status(500).json({ message: error.message || 'Failed to create Purchase Bill' });
+    res.status(error.statusCode || 500).json({ message: error.message || 'Failed to create Purchase Bill' });
   }
 };
 

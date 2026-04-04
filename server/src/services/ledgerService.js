@@ -1,7 +1,7 @@
 const Ledger = require('../models/Ledger');
 
 const FLOW_TYPES = new Set(['DEBIT', 'CREDIT']);
-const REFERENCE_TYPES = new Set(['INVOICE', 'MANUAL', 'EXPENSE']);
+const REFERENCE_TYPES = new Set(['INVOICE', 'MANUAL', 'EXPENSE', 'PURCHASE_BILL', 'BANK_PAYMENT']);
 
 function normalizeEnum(value) {
   return String(value ?? '').trim().toUpperCase();
@@ -22,7 +22,10 @@ function toFlowType(value) {
 
 function toReferenceType(value) {
   const v = normalizeEnum(value);
-  assertValid(REFERENCE_TYPES.has(v), 'referenceType must be INVOICE, MANUAL, or EXPENSE');
+  assertValid(
+    REFERENCE_TYPES.has(v),
+    'referenceType must be INVOICE, MANUAL, EXPENSE, PURCHASE_BILL, or BANK_PAYMENT'
+  );
   return v;
 }
 
@@ -130,7 +133,7 @@ async function computeOpeningBalance({ businessId, startDate }) {
 
 async function getPartyBalance({ businessId, partyName }) {
   const p = parsePartyName(partyName);
-  if (!p) return { entryType: 'CREDIT', amount: 0 };
+  if (!p) return { entryType: 'CREDIT', amount: 0, balanceSigned: 0 };
 
   const { credits, debits } = await aggregateCreditsDebits({
     match: {
@@ -139,7 +142,12 @@ async function getPartyBalance({ businessId, partyName }) {
     },
   });
 
-  return balanceFromCreditsDebits({ credits, debits });
+  const c = Number(credits) || 0;
+  const d = Number(debits) || 0;
+  /** Net of DEBIT − CREDIT (owed − paid). Same sign as legacy entryType/amount encoding for mixed ledgers. */
+  const balanceSigned = d - c;
+
+  return { ...balanceFromCreditsDebits({ credits, debits }), balanceSigned };
 }
 
 async function getOpeningBalance({ businessId, partyName }) {
