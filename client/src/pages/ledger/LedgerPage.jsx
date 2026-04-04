@@ -176,8 +176,8 @@ export default function LedgerPage() {
                   <tr className="text-left text-gray-500">
                     <th className="py-4 px-6 font-semibold tracking-wide">Date</th>
                     <th className="py-4 px-6 font-semibold tracking-wide">Party / Description</th>
-                    <th className="py-4 px-6 font-semibold tracking-wide text-right">Debit</th>
                     <th className="py-4 px-6 font-semibold tracking-wide text-right">Credit</th>
+                    <th className="py-4 px-6 font-semibold tracking-wide text-right">Debit</th>
                     <th className="py-4 px-6 font-semibold tracking-wide text-right">Balance</th>
                   </tr>
                 </thead>
@@ -227,10 +227,10 @@ export default function LedgerPage() {
                               )}
                             </div>
                           </td>
-                          <td className="py-4 px-6 text-right font-medium text-red-600">
+                          <td className="py-4 px-6 text-right font-medium text-green-600">
                             {e.entryType === 'DEBIT' && formatMoney(e.amount)}
                           </td>
-                          <td className="py-4 px-6 text-right font-medium text-green-600">
+                          <td className="py-4 px-6 text-right font-medium text-red-600">
                             {e.entryType === 'CREDIT' && formatMoney(e.amount)}
                           </td>
                           <td className="py-4 px-6 text-right font-bold text-gray-900">
