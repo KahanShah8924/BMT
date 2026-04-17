@@ -35,7 +35,7 @@ const ledgerSchema = new mongoose.Schema(
 
     referenceType: {
       type: String,
-      enum: ['INVOICE', 'MANUAL', 'EXPENSE', 'PURCHASE_BILL', 'BANK_PAYMENT'],
+      enum: ['INVOICE', 'MANUAL', 'EXPENSE', 'PURCHASE_BILL', 'BANK_PAYMENT', 'INVENTORY'],
       required: true,
       index: true,
     },

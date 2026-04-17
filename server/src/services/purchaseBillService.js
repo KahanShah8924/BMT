@@ -71,7 +71,7 @@ async function createPurchaseBill({ businessId, userId, body }) {
       );
 
       if (doc.linkedPO) {
-        await PurchaseOrder.findByIdAndUpdate(doc.linkedPO, { status: 'Completed' }, { session });
+        await PurchaseOrder.findByIdAndUpdate(doc.linkedPO, { status: 'COMPLETED' }, { session });
       }
     });
 

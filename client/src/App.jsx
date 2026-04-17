@@ -18,12 +18,17 @@ import Placeholder from './components/Placeholder';
 // New Maint Accounting Modules
 import PurchaseOrderList from './pages/purchase-orders/PurchaseOrderList';
 import PurchaseOrderCreate from './pages/purchase-orders/PurchaseOrderCreate';
+import PurchaseOrderDetails from './pages/purchase-orders/PurchaseOrderDetails';
 import PurchaseBillList from './pages/purchase-bills/PurchaseBillList';
 import PurchaseBillCreate from './pages/purchase-bills/PurchaseBillCreate';
 import BankReceiptCreate from './pages/bank-transactions/BankReceiptCreate';
 import BankPaymentCreate from './pages/bank-transactions/BankPaymentCreate';
 import ExpenseList from './pages/expenses/ExpenseList';
 import ExpenseCreate from './pages/expenses/ExpenseCreate';
+import InventoryList from './pages/inventory/InventoryList';
+import AddInventory from './pages/inventory/AddInventory';
+import InventoryDetails from './pages/inventory/InventoryDetails';
+import StockHistory from './pages/inventory/StockHistory';
 
 const RootRedirect = () => {
   const token = localStorage.getItem('token');
@@ -73,6 +78,7 @@ function App() {
               {/* New Scalable Business Core Modules */}
               <Route path="purchase-orders" element={<PurchaseOrderList />} />
               <Route path="purchase-orders/new" element={<PurchaseOrderCreate />} />
+              <Route path="purchase-orders/:id" element={<PurchaseOrderDetails />} />
               <Route path="purchase-bills" element={<PurchaseBillList />} />
               <Route path="purchase-bills/new" element={<PurchaseBillCreate />} />
               <Route path="sales-invoices" element={<Navigate to="/dashboard/invoices" replace />} /> {/* Using existing invoicing */}
@@ -80,6 +86,11 @@ function App() {
               <Route path="bank-payments" element={<BankPaymentCreate />} />
               <Route path="expenses" element={<ExpenseList />} />
               <Route path="expenses/new" element={<ExpenseCreate />} />
+              <Route path="inventory" element={<InventoryList />} />
+              <Route path="inventory/new" element={<AddInventory />} />
+              <Route path="inventory/:id" element={<InventoryDetails />} />
+              <Route path="inventory/:id/edit" element={<AddInventory />} />
+              <Route path="inventory/stock-history" element={<StockHistory />} />
             </Route>
           </Route>
         </Route>

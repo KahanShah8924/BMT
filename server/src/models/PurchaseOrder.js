@@ -8,19 +8,27 @@ const commonFields = {
 const purchaseOrderSchema = new mongoose.Schema({
   ...commonFields,
   supplierName: String,
+  partyId: { type: mongoose.Schema.Types.ObjectId, default: null },
   items: [
     {
-      name: String,
-      quantity: Number,
-      price: Number,
+      itemId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Inventory',
+        required: true,
+      },
+      quantity: { type: Number, required: true, min: 0 },
+      price: { type: Number, required: true, min: 0 },
+      total: { type: Number, required: true, min: 0 },
     }
   ],
-  totalAmount: Number,
+  totalAmount: { type: Number, required: true, min: 0 },
   status: {
     type: String,
-    enum: ["Pending", "Completed"],
-    default: "Pending"
-  }
+    enum: ["PENDING", "COMPLETED", "CANCELLED"],
+    default: "PENDING"
+  },
+  expenseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Expense', default: null },
+  ledgerEntryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Ledger', default: null },
 }, { timestamps: true });
 
 module.exports = mongoose.model('PurchaseOrder', purchaseOrderSchema);

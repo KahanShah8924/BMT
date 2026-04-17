@@ -1,18 +1,51 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../api/axios';
+import {
+  cancelPurchaseOrder,
+  completePurchaseOrder,
+  listPurchaseOrders,
+} from '../../api/purchaseOrder.api';
 
 export default function PurchaseOrderList() {
   const navigate = useNavigate();
   const [pos, setPos] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchPOs = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await listPurchaseOrders();
+      setPos(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to load purchase orders');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    api.get('/purchase-orders')
-       .then(res => setPos(res.data))
-       .catch(err => console.error(err))
-       .finally(() => setLoading(false));
+    fetchPOs();
   }, []);
+
+  const markCompleted = async (id) => {
+    try {
+      await completePurchaseOrder(id);
+      await fetchPOs();
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to complete purchase order');
+    }
+  };
+
+  const markCancelled = async (id) => {
+    try {
+      await cancelPurchaseOrder(id);
+      await fetchPOs();
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to cancel purchase order');
+    }
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -30,6 +63,9 @@ export default function PurchaseOrderList() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {error ? (
+          <div className="m-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-3 rounded-r-lg text-sm">{error}</div>
+        ) : null}
         <table className="min-w-full text-sm">
           <thead className="bg-indigo-50/50 border-b border-gray-100 text-left text-gray-500">
             <tr>
@@ -38,13 +74,14 @@ export default function PurchaseOrderList() {
               <th className="py-4 px-6 font-semibold">Date</th>
               <th className="py-4 px-6 font-semibold text-right">Total</th>
               <th className="py-4 px-6 font-semibold text-center">Status</th>
+              <th className="py-4 px-6 font-semibold text-center">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {loading ? (
-              <tr><td colSpan={5} className="py-8 text-center text-gray-500">Loading...</td></tr>
+              <tr><td colSpan={6} className="py-8 text-center text-gray-500">Loading...</td></tr>
             ) : pos.length === 0 ? (
-              <tr><td colSpan={5} className="py-8 text-center text-gray-500">No Purchase Orders found.</td></tr>
+              <tr><td colSpan={6} className="py-8 text-center text-gray-500">No Purchase Orders found.</td></tr>
             ) : (
               pos.map(po => (
                 <tr key={po._id} className="hover:bg-indigo-50/30 transition-colors">
@@ -53,9 +90,41 @@ export default function PurchaseOrderList() {
                   <td className="py-4 px-6 text-gray-600">{new Date(po.createdAt).toLocaleDateString()}</td>
                   <td className="py-4 px-6 text-right font-bold text-gray-900 font-mono">₹{po.totalAmount?.toFixed(2)}</td>
                   <td className="py-4 px-6 text-center">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${po.status === 'Completed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-800'}`}>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      po.status === 'COMPLETED'
+                        ? 'bg-green-100 text-green-700'
+                        : po.status === 'CANCELLED'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-yellow-100 text-yellow-800'
+                    }`}>
                       {po.status}
                     </span>
+                  </td>
+                  <td className="py-4 px-6">
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        onClick={() => navigate(`/dashboard/purchase-orders/${po._id}`)}
+                        className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold"
+                      >
+                        View
+                      </button>
+                      {po.status === 'PENDING' ? (
+                        <>
+                          <button
+                            onClick={() => markCompleted(po._id)}
+                            className="px-3 py-1.5 rounded-lg bg-green-100 hover:bg-green-200 text-green-700 text-xs font-semibold"
+                          >
+                            Complete
+                          </button>
+                          <button
+                            onClick={() => markCancelled(po._id)}
+                            className="px-3 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))

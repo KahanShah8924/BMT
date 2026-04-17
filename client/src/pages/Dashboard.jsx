@@ -11,6 +11,7 @@ import {
   TrendingDown,
   BookOpen,
   LogOut,
+  Boxes,
 } from 'lucide-react';
 import Button from '../components/ui/Button';
 
@@ -61,6 +62,7 @@ const Dashboard = () => {
     { label: 'Bank Receipts', path: '/dashboard/bank-receipts', icon: ArrowDownToLine },
     { label: 'Bank Payments', path: '/dashboard/bank-payments', icon: ArrowUpFromLine },
     { label: 'Expense Tracking', path: '/dashboard/expenses', icon: TrendingDown },
+    { label: 'Inventory', path: '/dashboard/inventory', icon: Boxes },
     { label: 'Ledger', path: '/dashboard/ledger', icon: BookOpen },
   ], []);
 
@@ -74,6 +76,8 @@ const Dashboard = () => {
   const userEmail = profile?.email || 'user@example.com';
   const title = location.pathname.includes('/ledger')
     ? 'Ledger'
+    : location.pathname.includes('/inventory')
+      ? 'Inventory'
     : location.pathname.includes('/invoices')
       ? 'Invoicing'
       : 'Dashboard';

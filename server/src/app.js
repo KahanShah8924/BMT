@@ -10,6 +10,7 @@ const purchaseBillRoutes = require('./routes/purchaseBillRoutes');
 const salesInvoiceRoutes = require('./routes/salesInvoiceRoutes');
 const bankTransactionRoutes = require('./routes/bankTransactionRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
+const inventoryRoutes = require('./routes/inventory.routes');
 const connectDB = require('./config/db');
 
 dotenv.config();
@@ -32,6 +33,7 @@ app.use('/api/purchase-bills', purchaseBillRoutes);
 app.use('/api/sales-invoices', salesInvoiceRoutes);
 app.use('/api/bank-transactions', bankTransactionRoutes);
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/inventory', inventoryRoutes);
 
 app.get('/', (req, res) => {
   res.send('BMT Server is running');

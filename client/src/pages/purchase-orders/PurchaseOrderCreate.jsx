@@ -1,18 +1,43 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../api/axios';
+import { createPurchaseOrder } from '../../api/purchaseOrder.api';
+import { listInventory } from '../../api/inventory.api';
 
 export default function PurchaseOrderCreate() {
   const navigate = useNavigate();
   const [supplierName, setSupplierName] = useState('');
-  const [items, setItems] = useState([{ name: '', quantity: 1, price: 0 }]);
+  const [items, setItems] = useState([{ itemId: '', quantity: 1, price: 0 }]);
+  const [inventory, setInventory] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const handleAddItem = () => setItems([...items, { name: '', quantity: 1, price: 0 }]);
+  React.useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await listInventory();
+        if (mounted) setInventory(Array.isArray(res.data) ? res.data : []);
+      } catch (e) {
+        if (mounted) setError(e.response?.data?.message || e.message || 'Failed to load inventory items');
+      } finally {
+        if (mounted) setPageLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleAddItem = () => setItems([...items, { itemId: '', quantity: 1, price: 0 }]);
   
   const handleItemChange = (index, field, value) => {
     const newItems = [...items];
     newItems[index][field] = value;
+    if (field === 'itemId') {
+      const selected = inventory.find((inv) => inv._id === value);
+      if (selected) newItems[index].price = Number(selected.costPrice || 0);
+    }
     setItems(newItems);
   };
 
@@ -20,13 +45,31 @@ export default function PurchaseOrderCreate() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
+
+    const invalid = items.some((item) => !item.itemId || Number(item.quantity) <= 0 || Number(item.price) < 0);
+    if (!supplierName.trim()) {
+      setError('Supplier name is required');
+      return;
+    }
+    if (invalid) {
+      setError('Please select valid items with quantity > 0 and price >= 0');
+      return;
+    }
+
     setLoading(true);
     try {
-      await api.post('/purchase-orders', { supplierName, items });
+      await createPurchaseOrder({
+        supplierName: supplierName.trim(),
+        items: items.map((item) => ({
+          itemId: item.itemId,
+          quantity: Number(item.quantity),
+          price: Number(item.price),
+        })),
+      });
       navigate('/dashboard/purchase-orders');
     } catch (err) {
-      console.error(err);
-      alert('Error creating PO');
+      setError(err.response?.data?.message || err.message || 'Error creating PO');
     } finally {
       setLoading(false);
     }
@@ -34,10 +77,17 @@ export default function PurchaseOrderCreate() {
 
   const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
 
+  if (pageLoading) {
+    return <div className="text-sm text-gray-500">Loading inventory...</div>;
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
         <h3 className="text-2xl font-bold text-gray-900 mb-6">Create Purchase Order</h3>
+        {error ? (
+          <div className="mb-4 bg-red-50 border-l-4 border-red-500 text-red-700 p-3 rounded-r-lg text-sm">{error}</div>
+        ) : null}
         <form onSubmit={handleSubmit} className="space-y-6">
           
           <div>
@@ -58,13 +108,26 @@ export default function PurchaseOrderCreate() {
             </div>
             {items.map((item, i) => (
               <div key={i} className="flex gap-4 items-center bg-gray-50/50 p-4 rounded-xl border border-gray-100">
-                <input 
-                  required
-                  placeholder="Item Name"
-                  value={item.name}
-                  onChange={e => handleItemChange(i, 'name', e.target.value)}
-                  className="flex-1 rounded-lg border border-gray-200 px-3 py-2 bg-white"
-                />
+                <div className="flex-1">
+                  <select
+                    required
+                    value={item.itemId}
+                    onChange={e => handleItemChange(i, 'itemId', e.target.value)}
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 bg-white"
+                  >
+                    <option value="">Select Inventory Item</option>
+                    {inventory.map((inv) => (
+                      <option key={inv._id} value={inv._id}>
+                        {inv.name} ({inv.sku || 'No SKU'}) - Stock: {Number(inv.quantity ?? inv.currentStock ?? 0)} {inv.unit || ''}
+                      </option>
+                    ))}
+                  </select>
+                  {!!item.itemId && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Current stock: {Number((inventory.find((inv) => inv._id === item.itemId)?.quantity) ?? (inventory.find((inv) => inv._id === item.itemId)?.currentStock) ?? 0)}
+                    </p>
+                  )}
+                </div>
                 <input 
                   type="number" min="1" required placeholder="Qty"
                   value={item.quantity}
@@ -78,8 +141,11 @@ export default function PurchaseOrderCreate() {
                   className="w-32 rounded-lg border border-gray-200 px-3 py-2 bg-white"
                 />
                 <div className="w-24 text-right font-bold text-gray-700 font-mono">₹{(item.quantity * item.price).toFixed(2)}</div>
+                {Number(item.quantity || 0) >= 100 ? (
+                  <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-1 rounded">Large qty</span>
+                ) : null}
                 {items.length > 1 && (
-                  <button type="button" onClick={() => handleRemoveItem(i)} className="text-red-500 p-2 hover:bg-red-50 rounded-lg">✕</button>
+                  <button type="button" onClick={() => handleRemoveItem(i)} className="text-red-500 p-2 hover:bg-red-50 rounded-lg">x</button>
                 )}
               </div>
             ))}
