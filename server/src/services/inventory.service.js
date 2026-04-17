@@ -48,9 +48,9 @@ async function increaseStock({ businessId, itemId, quantity, createdBy, note, se
   const item = await Inventory.findOne({ _id: itemId, businessId, isDeleted: false }).session(session || null);
   assertValid(!!item, 'Inventory item not found', 404);
 
-  const previousQuantity = Number(item.currentStock || 0);
+  const previousQuantity = Number(item.quantity || 0);
   const newQuantity = previousQuantity + qty;
-  item.currentStock = newQuantity;
+  item.quantity = newQuantity;
   await item.save({ session });
 
   const tx = await createStockTransaction({
@@ -83,13 +83,13 @@ async function decreaseStock({
   const item = await Inventory.findOne({ _id: itemId, businessId, isDeleted: false }).session(session || null);
   assertValid(!!item, 'Inventory item not found', 404);
 
-  const previousQuantity = Number(item.currentStock || 0);
+  const previousQuantity = Number(item.quantity || 0);
   const newQuantity = previousQuantity - qty;
   if (!allowNegativeStock) {
     assertValid(newQuantity >= 0, 'Insufficient stock: negative stock not allowed');
   }
 
-  item.currentStock = newQuantity;
+  item.quantity = newQuantity;
   await item.save({ session });
 
   const tx = await createStockTransaction({

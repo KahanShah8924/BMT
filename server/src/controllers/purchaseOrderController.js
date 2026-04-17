@@ -66,7 +66,7 @@ exports.createPO = async (req, res) => {
 exports.getPOs = async (req, res) => {
   try {
     const pos = await PurchaseOrder.find({ businessId: req.user.businessId })
-      .populate('items.itemId', 'name sku unit currentStock')
+      .populate('items.itemId', 'name sku unit quantity')
       .sort({ createdAt: -1 });
     res.json(pos);
   } catch (error) {
@@ -79,7 +79,7 @@ exports.getPOById = async (req, res) => {
     const po = await PurchaseOrder.findOne({
       _id: req.params.id,
       businessId: req.user.businessId,
-    }).populate('items.itemId', 'name sku unit currentStock');
+    }).populate('items.itemId', 'name sku unit quantity');
 
     if (!po) return res.status(404).json({ message: 'Purchase order not found' });
     res.json(po);
@@ -162,7 +162,7 @@ exports.completePO = async (req, res) => {
       updated = po;
     });
 
-    const result = await PurchaseOrder.findById(updated._id).populate('items.itemId', 'name sku unit currentStock');
+    const result = await PurchaseOrder.findById(updated._id).populate('items.itemId', 'name sku unit quantity');
     res.json(result);
   } catch (error) {
     res.status(error.statusCode || 500).json({ message: error.message || 'Failed to complete PO' });

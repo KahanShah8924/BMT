@@ -29,11 +29,10 @@ const inventorySchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
-    currentStock: {
+    quantity: {
       type: Number,
       default: 0,
       min: 0,
-      alias: 'quantity',
     },
     unit: {
       type: String,

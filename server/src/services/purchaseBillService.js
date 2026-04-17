@@ -3,6 +3,7 @@ const PurchaseBill = require('../models/PurchaseBill');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const Ledger = require('../models/Ledger');
 const BankTransaction = require('../models/BankTransaction');
+const { increaseStock } = require('./inventory.service');
 
 function round2(value) {
   const n = Number(value);
@@ -72,6 +73,19 @@ async function createPurchaseBill({ businessId, userId, body }) {
 
       if (doc.linkedPO) {
         await PurchaseOrder.findByIdAndUpdate(doc.linkedPO, { status: 'COMPLETED' }, { session });
+      }
+
+      for (const item of items) {
+        if (item.itemId) {
+          await increaseStock({
+            businessId,
+            itemId: item.itemId,
+            quantity: item.quantity,
+            createdBy: userId,
+            note: `Purchase Bill ${doc._id} created`,
+            session,
+          });
+        }
       }
     });
 

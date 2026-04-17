@@ -104,7 +104,7 @@ export default function PurchaseOrderDetails() {
               <tr key={`${line.itemId?._id || idx}-${idx}`}>
                 <td className="py-4 px-6">
                   <p className="font-semibold text-gray-900">{line.itemId?.name || 'Unknown item'}</p>
-                  <p className="text-xs text-gray-500">Stock: {Number(line.itemId?.currentStock ?? line.itemId?.quantity ?? 0)} {line.itemId?.unit || ''}</p>
+                  <p className="text-xs text-gray-500">Stock: {Number(line.itemId?.quantity ?? 0)} {line.itemId?.unit || ''}</p>
                 </td>
                 <td className="py-4 px-6 text-right text-gray-700">{Number(line.quantity || 0)}</td>
                 <td className="py-4 px-6 text-right text-gray-700 font-mono">₹{Number(line.price || 0).toFixed(2)}</td>

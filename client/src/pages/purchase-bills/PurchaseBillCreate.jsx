@@ -1,20 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api/axios';
+import { listInventory } from '../../api/inventory.api';
 
 export default function PurchaseBillCreate() {
   const navigate = useNavigate();
   const [supplierName, setSupplierName] = useState('');
   const [linkedPO, setLinkedPO] = useState('');
   const [pos, setPos] = useState([]);
-  const [items, setItems] = useState([{ name: '', quantity: 1, price: 0 }]);
+  const [inventory, setInventory] = useState([]);
+  const [items, setItems] = useState([{ itemId: '', name: '', quantity: 1, price: 0 }]);
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
 
   useEffect(() => {
-    // Fetch pending POs
-    api.get('/purchase-orders').then(res => {
-      setPos(res.data.filter(po => po.status !== 'Completed'));
+    let mounted = true;
+    Promise.all([
+      api.get('/purchase-orders'),
+      listInventory()
+    ]).then(([posRes, invRes]) => {
+      if (mounted) {
+        setPos(posRes.data.filter(po => po.status !== 'Completed'));
+        setInventory(Array.isArray(invRes.data) ? invRes.data : []);
+      }
+    }).finally(() => {
+      if (mounted) setPageLoading(false);
     });
+    return () => mounted = false;
   }, []);
 
   const handlePOSelect = (poId) => {
@@ -22,26 +34,44 @@ export default function PurchaseBillCreate() {
     const po = pos.find(p => p._id === poId);
     if (po) {
       setSupplierName(po.supplierName);
-      setItems(po.items.map(item => ({ name: item.name, quantity: item.quantity, price: item.price })));
+      setItems(po.items.map(item => ({ 
+        itemId: item.itemId?._id || item.itemId || '', 
+        name: item.itemId?.name || item.name || '', 
+        quantity: item.quantity, 
+        price: item.price 
+      })));
     } else {
       setSupplierName('');
-      setItems([{ name: '', quantity: 1, price: 0 }]);
+      setItems([{ itemId: '', name: '', quantity: 1, price: 0 }]);
     }
   };
 
   const handleItemChange = (index, field, value) => {
     const newItems = [...items];
     newItems[index][field] = value;
+    if (field === 'itemId') {
+      const selected = inventory.find((inv) => inv._id === value);
+      if (selected) {
+        newItems[index].price = Number(selected.costPrice || 0);
+        newItems[index].name = selected.name;
+      }
+    }
     setItems(newItems);
   };
-  const handleAddItem = () => setItems([...items, { name: '', quantity: 1, price: 0 }]);
+  const handleAddItem = () => setItems([...items, { itemId: '', name: '', quantity: 1, price: 0 }]);
   const handleRemoveItem = (index) => setItems(items.filter((_, i) => i !== index));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await api.post('/purchase-bills', { supplierName, linkedPO: linkedPO || undefined, items });
+      const payloadItems = items.map(i => ({
+        itemId: i.itemId || undefined,
+        name: i.name,
+        quantity: i.quantity,
+        price: i.price,
+      }));
+      await api.post('/purchase-bills', { supplierName, linkedPO: linkedPO || undefined, items: payloadItems });
       navigate('/dashboard/purchase-bills');
     } catch (err) {
       console.error(err);
@@ -52,6 +82,8 @@ export default function PurchaseBillCreate() {
   };
 
   const total = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+
+  if (pageLoading) return <div className="text-sm text-gray-500">Loading...</div>;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
@@ -91,13 +123,34 @@ export default function PurchaseBillCreate() {
               <button type="button" onClick={handleAddItem} className="text-sm text-teal-600 font-bold hover:text-teal-700">+ Add Item</button>
             </div>
             {items.map((item, i) => (
-              <div key={i} className="flex gap-4 items-center bg-gray-50/50 p-4 rounded-xl border border-gray-100">
-                <input 
-                  required placeholder="Item Name"
-                  value={item.name}
-                  onChange={e => handleItemChange(i, 'name', e.target.value)}
-                  className="flex-1 rounded-lg border border-gray-200 px-3 py-2 bg-white"
-                />
+              <div key={i} className="flex gap-4 items-center bg-gray-50/50 p-4 rounded-xl border border-gray-100 flex-wrap">
+                <div className="flex-1 min-w-[200px]">
+                  <select
+                    value={item.itemId}
+                    onChange={e => handleItemChange(i, 'itemId', e.target.value)}
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 bg-white"
+                  >
+                    <option value="">Select Inventory Item (Optional)</option>
+                    {inventory.map((inv) => (
+                      <option key={inv._id} value={inv._id}>
+                        {inv.name} ({inv.sku || 'No SKU'}) - Stock: {Number(inv.quantity ?? 0)} {inv.unit || ''}
+                      </option>
+                    ))}
+                  </select>
+                  {!!item.itemId && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Current stock: {Number((inventory.find((inv) => inv._id === item.itemId)?.quantity) ?? 0)}
+                    </p>
+                  )}
+                </div>
+                {!item.itemId && (
+                  <input 
+                    required placeholder="Item Name"
+                    value={item.name}
+                    onChange={e => handleItemChange(i, 'name', e.target.value)}
+                    className="w-48 rounded-lg border border-gray-200 px-3 py-2 bg-white"
+                  />
+                )}
                 <input 
                   type="number" min="1" required placeholder="Qty"
                   value={item.quantity}

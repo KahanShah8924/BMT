@@ -118,13 +118,13 @@ export default function PurchaseOrderCreate() {
                     <option value="">Select Inventory Item</option>
                     {inventory.map((inv) => (
                       <option key={inv._id} value={inv._id}>
-                        {inv.name} ({inv.sku || 'No SKU'}) - Stock: {Number(inv.quantity ?? inv.currentStock ?? 0)} {inv.unit || ''}
+                        {inv.name} ({inv.sku || 'No SKU'}) - Stock: {Number(inv.quantity ?? 0)} {inv.unit || ''}
                       </option>
                     ))}
                   </select>
                   {!!item.itemId && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Current stock: {Number((inventory.find((inv) => inv._id === item.itemId)?.quantity) ?? (inventory.find((inv) => inv._id === item.itemId)?.currentStock) ?? 0)}
+                      Current stock: {Number((inventory.find((inv) => inv._id === item.itemId)?.quantity) ?? 0)}
                     </p>
                   )}
                 </div>

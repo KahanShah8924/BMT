@@ -14,7 +14,18 @@ const purchaseBillSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: "PurchaseOrder"
   },
-  items: Array,
+  items: [
+    {
+      itemId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Inventory',
+        default: null,
+      },
+      name: { type: String, required: true },
+      quantity: { type: Number, required: true, min: 0 },
+      price: { type: Number, required: true, min: 0 },
+    }
+  ],
   totalAmount: Number,
   paidAmount: {
     type: Number,
